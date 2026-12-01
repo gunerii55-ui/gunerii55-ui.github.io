@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>WhoIsCam — Local Face, Outfit ReID &amp; Voice Concierge for IP Cameras</title>
+  <meta name="description" content="Turn any $25 RTSP camera into a 100% local Face + Back-View Outfit Recognition and Two-Way Voice Door Concierge. No Coral TPU or cloud subscription required.">
+  <link rel="stylesheet" href="./site.css">
+</head>
+<body>
+  <header class="nav-bar">
+    <div class="nav-inner">
+      <a class="brand" href="./">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+          <path fill="currentColor" d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91c4.59-1.15 8-5.86 8-10.91V5l-8-3zm0 4.5a2.75 2.75 0 1 1 0 5.5a2.75 2.75 0 0 1 0-5.5zm0 12c-2.33 0-4.38-1.18-5.5-2.98c.03-1.82 3.67-2.82 5.5-2.82s5.47 1 5.5 2.82A6.48 6.48 0 0 1 12 18.5z"/>
+        </svg>
+        WhoIsCam
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/gunerii55-ui/whoiscam" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero container">
+      <span class="pill">100% Local AI • No Coral TPU • Home Assistant Add-on &amp; Docker</span>
+      <h1>Local Face &amp; Back-View Outfit Recognition for Any RTSP Camera</h1>
+      <p>Turn budget Tapo, Reolink, or ONVIF cameras into a private identity &amp; two-way voice door concierge running entirely on your Raspberry Pi or Mini PC. Zero cloud video uploads.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#pricing">Get WhoIsCam Pro</a>
+        <a class="btn btn-ghost" href="#install">Install Free Edition</a>
+      </div>
+    </section>
+
+    <section id="features" class="section container">
+      <h2 class="section-title">Built for Real Hallways &amp; Front Doors</h2>
+      <p class="section-sub">Standard face recognition fails when family members walk toward the door with their back turned. WhoIsCam solves entryway reality in a single lightweight container.</p>
+      <div class="grid-3">
+        <article class="card">
+          <h3>16-Hour Back-View Outfit ReID</h3>
+          <p>When WhoIsCam recognizes a face locally via YuNet + Consensus SFace, it locks onto their 40-D spatial outfit signature so it still identifies them walking away toward the door.</p>
+        </article>
+        <article class="card">
+          <h3>Two-Way Voice Door Concierge</h3>
+          <p>Speaks contextual exit reminders or stranger alerts through your camera speaker using a hardware acoustic EQ filter (250Hz highpass + 3kHz boost) for crystal-clear audio.</p>
+        </article>
+        <article class="card">
+          <h3>Visual Zone &amp; Mirror Studio</h3>
+          <p>Draw door thresholds, drag a single exit direction arrow for any camera angle, and mask hallway mirrors or TVs so reflections never trigger false alerts.</p>
+        </article>
+        <article class="card">
+          <h3>Child &amp; Protected Alone-Exit Guard</h3>
+          <p>Instant push notifications via ntfy.sh, Webhook, or Telegram with an inline MP4 event clip whenever a child or protected family member exits unattended.</p>
+        </article>
+        <article class="card">
+          <h3>Zero SD-Card Wear RAM Clips</h3>
+          <p>Event MP4 clips are recorded via zero-CPU stream copy directly into a bounded /dev/shm RAM ring buffer, protecting Raspberry Pi SD cards and SSDs.</p>
+        </article>
+        <article class="card">
+          <h3>Privacy-First &amp; Offline Forever</h3>
+          <p>All camera frames, face embeddings, and event history stay strictly on your own hardware with configurable 3/7/30-day retention and one-click data clearing.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="pricing" class="section container">
+      <h2 class="section-title">Simple, Transparent Pricing</h2>
+      <p class="section-sub">Start free on your own hardware. Upgrade anytime for unlimited cameras, back-view outfit recognition, voice reminders, and unattended exit alerts.</p>
+      <div class="pricing-grid">
+        <article class="price-card">
+          <h3>Community Free</h3>
+          <div class="price-tag">$0 <span>forever</span></div>
+          <ul class="perk-list">
+            <li>Up to 1 RTSP Camera</li>
+            <li>Up to 3 Enrolled Person Profiles</li>
+            <li>Local CPU Face Recognition (No Coral TPU)</li>
+            <li>Visual Door, Exit Arrow &amp; Mirror Canvas</li>
+            <li>Active Unknown Faces (WhoIs) Queue</li>
+            <li>Native Home Assistant Sensor Integration</li>
+          </ul>
+          <a class="btn btn-ghost" href="#install">Install Free</a>
+        </article>
+
+        <article class="price-card featured">
+          <h3>WhoIsCam Pro — Lifetime</h3>
+          <div class="price-tag">$49 <span>one-time</span></div>
+          <ul class="perk-list">
+            <li>Unlimited Cameras &amp; Person Profiles</li>
+            <li>16-Hour Back-View Outfit Re-Identification</li>
+            <li>Two-Way Camera Speaker Exit Reminders</li>
+            <li>Child &amp; Protected Unattended Exit Alerts</li>
+            <li>Zero-SD-Wear RAM MP4 Event Clips</li>
+            <li>Activates once — runs 100% offline forever</li>
+          </ul>
+          <a class="btn btn-primary" id="checkout-lifetime" href="mailto:gunerii55@gmail.com?subject=WhoIsCam%20Pro%20Lifetime%20License">Buy Pro Lifetime ($49)</a>
+        </article>
+
+        <article class="price-card">
+          <h3>WhoIsCam Pro — Monthly</h3>
+          <div class="price-tag">$4.99 <span>/ month</span></div>
+          <ul class="perk-list">
+            <li>All WhoIsCam Pro Features Included</li>
+            <li>Unlimited Cameras &amp; Person Profiles</li>
+            <li>Priority Feature Updates</li>
+            <li>Up to 3 Device Activations</li>
+            <li>Cancel Anytime • 14-Day Refund Guarantee</li>
+          </ul>
+          <a class="btn btn-ghost" id="checkout-monthly" href="mailto:gunerii55@gmail.com?subject=WhoIsCam%20Pro%20Monthly%20Subscription">Subscribe ($4.99/mo)</a>
+        </article>
+      </div>
+    </section>
+
+    <section id="install" class="section container">
+      <h2 class="section-title">Install in 60 Seconds</h2>
+      <p class="section-sub">Available as an official Home Assistant OS Add-on or standalone Docker container (amd64 &amp; arm64).</p>
+      <div class="code-box">
+        <div># Home Assistant OS → Settings → Add-ons → Add-on Store → Repositories:</div>
+        <div>https://github.com/gunerii55-ui/whoiscam</div>
+        <br>
+        <div># Standalone Docker (Linux / Raspberry Pi / Mini PC):</div>
+        <div>curl -fsSL https://raw.githubusercontent.com/gunerii55-ui/whoiscam/main/docker-compose.yml -o docker-compose.yml</div>
+        <div>docker compose up -d</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>© 2026 WhoIsCam (Furkan Güneri) • Support: <a href="mailto:gunerii55@gmail.com">gunerii55@gmail.com</a></span>
+      <nav class="footer-links" aria-label="Legal">
+        <a href="./terms.html">Terms of Service</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./refund.html">Refund Policy</a>
+        <a href="https://github.com/gunerii55-ui/whoiscam" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <p id="checkout-notice" role="status" aria-live="polite" hidden style="max-width:720px;margin:0 auto 24px;padding:12px 16px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:14px;text-align:center;"></p>
+
+  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+  <script>
+    (function () {
+      var PRICES = {
+        "checkout-lifetime": "pri_01m8sjdbf2c27veqgza9cf61q1",
+        "checkout-monthly": "pri_01m8sjfr8bqyscnatcy341vjj5"
+      };
+      var notice = document.getElementById("checkout-notice");
+      function showFallback() {
+        if (!notice) return;
+        notice.innerHTML = 'Online checkout is completing final verification. Email <a href="mailto:gunerii55@gmail.com?subject=WhoIsCam%20Pro%20License">gunerii55@gmail.com</a> for immediate access.';
+        notice.hidden = false;
+        notice.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      if (window.Paddle) {
+        try {
+          window.Paddle.Initialize({
+            token: "live_33bb29520e240c383f6cef95a04",
+            eventCallback: function (ev) {
+              if (ev && ev.name === "checkout.error") {
+                try { window.Paddle.Checkout.close(); } catch (_) {}
+                showFallback();
+              }
+            }
+          });
+        } catch (_) {}
+      }
+      Object.keys(PRICES).forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("click", function (e) {
+          if (!window.Paddle || !window.Paddle.Checkout) return;
+          e.preventDefault();
+          try {
+            window.Paddle.Checkout.open({ items: [{ priceId: PRICES[id], quantity: 1 }] });
+          } catch (_) {
+            showFallback();
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
