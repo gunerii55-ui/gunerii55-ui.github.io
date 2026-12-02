@@ -314,3 +314,23 @@ a:hover { text-decoration: underline; }
   flex-wrap: wrap;
   gap: 1.15rem;
 }
+
+.hero-demo {
+  margin: 40px auto 0;
+  max-width: 960px;
+}
+
+.hero-demo img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.hero-demo figcaption {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
