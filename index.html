@@ -13,11 +13,11 @@
   <meta property="og:site_name" content="WhoIsCam">
   <meta property="og:title" content="WhoIsCam — Local Face, Back-View Outfit ReID &amp; Voice Concierge for IP Cameras">
   <meta property="og:description" content="Turn any $25 RTSP camera (Tapo, Reolink, ONVIF) into a 100% local Face + Back-View Outfit Recognition and Two-Way Voice Door Concierge. No Coral TPU or cloud subscription required.">
-  <meta property="og:image" content="https://gunerii55-ui.github.io/whoiscam-studio-demo.png">
+  <meta property="og:image" content="https://gunerii55-ui.github.io/whoiscam-og-cover.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="WhoIsCam — Local Face, Back-View Outfit ReID &amp; Voice Concierge">
   <meta name="twitter:description" content="100% local CPU face + back-view outfit recognition and two-way voice concierge for $25 Tapo/Reolink/ONVIF cameras. Home Assistant Add-on &amp; Docker. No Coral TPU.">
-  <meta name="twitter:image" content="https://gunerii55-ui.github.io/whoiscam-studio-demo.png">
+  <meta name="twitter:image" content="https://gunerii55-ui.github.io/whoiscam-og-cover.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -28,7 +28,7 @@
     "softwareVersion": "0.1.4",
     "url": "https://gunerii55-ui.github.io/",
     "codeRepository": "https://github.com/gunerii55-ui/whoiscam",
-    "image": "https://gunerii55-ui.github.io/whoiscam-studio-demo.png",
+    "image": "https://gunerii55-ui.github.io/whoiscam-og-cover.png",
     "description": "100% local CPU face recognition, 16-hour back-view outfit ReID, and two-way voice concierge for Tapo, Reolink, and ONVIF RTSP cameras without a Coral TPU.",
     "offers": [
       {
@@ -77,8 +77,8 @@
         <a class="btn btn-ghost" href="#install">Install Free Edition</a>
       </div>
       <figure class="hero-demo">
-        <img src="./whoiscam-demo.gif" alt="WhoIsCam Camera Studio showing a Tapo C222 hallway feed with Mirror Ignore Mask, Door Zone, and Exit Direction Arrow" width="1280" height="800" loading="eager">
-        <figcaption>Live Tapo C222 hallway studio: Mirror Ignore Mask (blocks reflection false positives), Door Zone, and Exit Direction Arrow.</figcaption>
+        <img src="./whoiscam-demo.gif" alt="WhoIsCam demo showing Standard Face AI vs WhoIsCam back-view outfit recognition, mirror ignore mask, exit vector, and Tapo C222 studio" width="840" height="472" loading="eager">
+        <figcaption>Standard Face AI loses track when you walk away; WhoIsCam locks your daily outfit locally, filters hallway mirrors, and delivers two-way voice reminders.</figcaption>
       </figure>
     </section>
 
@@ -111,6 +111,10 @@
           <p>All camera frames, face embeddings, and event history stay strictly on your own hardware with configurable 3/7/30-day retention and one-click data clearing.</p>
         </article>
       </div>
+      <figure class="hero-demo">
+        <img src="./whoiscam-comparison-hero.png" alt="Side-by-side comparison between Standard Face AI showing UNKNOWN - NO FACE and WhoIsCam showing ALEX - 94% OUTFIT MATCH with Mirror Ignored and camera speaker alert" width="1344" height="756" loading="lazy">
+        <figcaption>Side-by-side hallway reality: Standard Face AI vs. WhoIsCam ($25 Tapo + Raspberry Pi 5, 100% local CPU).</figcaption>
+      </figure>
     </section>
 
     <section id="pricing" class="section container">
@@ -163,9 +167,12 @@
 
     <section id="install" class="section container">
       <h2 class="section-title">Install in 60 Seconds</h2>
-      <p class="section-sub">Available as an official Home Assistant OS Add-on or standalone Docker container (amd64 &amp; arm64).</p>
+      <p class="section-sub">Available as a Home Assistant OS App (Add-on) or standalone Docker container (amd64 &amp; arm64).</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgunerii55-ui%2Fwhoiscam" target="_blank" rel="noopener noreferrer">1-Click Add to Home Assistant</a>
+      </div>
       <div class="code-box">
-        <div># Home Assistant OS → Settings → Add-ons → Add-on Store → Repositories:</div>
+        <div># Home Assistant OS → Settings → Apps (formerly Add-ons) → Install app → ⋮ → Repositories:</div>
         <div>https://github.com/gunerii55-ui/whoiscam</div>
         <br>
         <div># Standalone Docker (Linux / Raspberry Pi / Mini PC):</div>
