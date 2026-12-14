@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>LivingPlan — Turn 2D Floorplans Into Living 3D Home Assistant Dashboards</title>
+  <meta name="description" content="Draw or trace your 2D home layout locally, generate pixel-locked 3D Day/Night & appliance layers with BYOK Gemini AI, and export ready-to-paste Home Assistant picture-elements YAML.">
+  <link rel="canonical" href="https://gunerii55-ui.github.io/livingplan/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="LivingPlan — 2D Floorplan to Living 3D Home Assistant">
+  <meta property="og:description" content="Interactive photorealistic 3D smart home floorplans with live room lights, open fridge spill, steaming stove, AC airflow, TV bounce, and Kombi radiators. Self-hosted Docker + BYOK.">
+  <meta property="og:url" content="https://gunerii55-ui.github.io/livingplan/">
+  <meta property="og:image" content="https://gunerii55-ui.github.io/livingplan/assets/og-cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LivingPlan — 2D Plan to Living 3D Home Assistant">
+  <meta name="twitter:description" content="Self-hosted Docker + BYOK 3D smart home floorplan builder with 2D FFT sub-pixel alignment and Home Assistant ZIP export.">
+  <meta name="twitter:image" content="https://gunerii55-ui.github.io/livingplan/assets/og-cover.jpg">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>LivingPlan</span>
+        <span class="badge">Live 3D Demo</span>
+      </div>
+      <nav class="top-actions" aria-label="Primary links">
+        <label class="toggle-chip"><input type="checkbox" id="fx-auto" checked><span>Auto Demo</span></label>
+        <a class="btn-secondary" href="#self-host">Run Locally (Docker)</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <!-- HERO: Live Interactive Photorealistic Canvas -->
+    <section class="panel hero-panel" aria-labelledby="hero-title">
+      <div class="panel-head">
+        <div>
+          <h1 id="hero-title">Photorealistic 3D Smart Home Floorplans, Alive With Sensors</h1>
+          <p class="muted">Click any room to toggle lights, or switch appliances below — zero 2D stickers, pure pixel-locked 3D layers.</p>
+        </div>
+        <div class="quick-lights">
+          <button type="button" id="btn-all-on" class="btn-secondary">All Lights On</button>
+          <button type="button" id="btn-all-off" class="btn-ghost">All Off</button>
+        </div>
+      </div>
+
+      <div class="stage-wrap">
+        <canvas id="fx-canvas" width="1344" height="756" aria-label="Interactive 3D smart home floorplan"></canvas>
+      </div>
+
+      <div class="sim-bar" role="group" aria-label="Live appliance toggles">
+        <label class="toggle-chip"><input type="checkbox" id="fx-night" checked><span>Night Mode</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-stove" checked><span>Stove + Steam</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-fridge" checked><span>Fridge Door Open</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-ac-cool" checked><span>AC Cool Mist</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-ac-heat"><span>AC Heat</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-radiators" checked><span>Kombi Radiators</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-tv" checked><span>TV Glow</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-robovac" checked><span>Robovac LiDAR</span></label>
+        <label class="toggle-chip"><input type="checkbox" id="fx-rain" checked><span>Balcony Rain</span></label>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS: 3-Step Flow -->
+    <section class="panel" aria-labelledby="how-title">
+      <h2 id="how-title" class="sec-title">From 2D Sketch to Home Assistant in 3 Steps</h2>
+      <div class="cards-grid">
+        <article class="info-card">
+          <span class="step-num">01</span>
+          <h3>Trace or Draw 2D Plan</h3>
+          <p class="muted">Drop a starter layout or trace over your existing floorplan blueprint completely offline on your own machine.</p>
+        </article>
+        <article class="info-card">
+          <span class="step-num">02</span>
+          <h3>BYOK Gemini 3D + FFT Lock</h3>
+          <p class="muted">Your own Gemini API key generates pixel-locked Day, Night, Light &amp; Appliance states aligned to &lt; 0.1 px via 2D FFT.</p>
+        </article>
+        <article class="info-card">
+          <span class="step-num">03</span>
+          <h3>One-Click HA ZIP + YAML</h3>
+          <p class="muted">Export ready-to-paste <code>picture-elements</code> dashboard YAML and pre-sliced RGBA overlays for <code>/config/www/livingplan/</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- PRIVACY & SELF-HOSTING -->
+    <section id="self-host" class="panel" aria-labelledby="privacy-title">
+      <div class="privacy-grid">
+        <div>
+          <span class="privacy-badge">100% Local Docker + BYOK</span>
+          <h2 id="privacy-title" class="sec-title" style="margin-top:0.65rem;">Your Floorplan Never Touches Our Servers</h2>
+          <p class="muted">LivingPlan runs locally inside a self-hosted container. Optional BYOK keys go directly from your machine to Google Gemini and are never saved to disk or exported files.</p>
+        </div>
+        <div class="code-box">
+          <div class="code-head">
+            <span>Docker Quickstart</span>
+            <button type="button" id="btn-copy-docker" class="btn-ghost btn-sm">Copy Command</button>
+          </div>
+          <pre><code id="docker-cmd">docker compose up -d</code></pre>
+          <p class="muted" style="margin:0.45rem 0 0;font-size:0.82rem;">Open <code>http://localhost:8120</code> or pass <code>GEMINI_API_KEY=...</code> for AI renders.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span class="muted">LivingPlan — Built for Home Assistant makers</span>
+      <div class="footer-links">
+        <a href="../">WhoIsCam Home</a>
+        <a href="mailto:hello@gunerihome.uk">Contact</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./showcase.js"></script>
+</body>
+</html>
