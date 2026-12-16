@@ -19,7 +19,8 @@
     .calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-block-end: 1.25rem; }
     .control-group { display: flex; flex-direction: column; gap: 0.45rem; }
     .control-group label { font-size: 0.88rem; font-weight: 600; color: var(--text); }
-    .control-group select {
+    .control-group select,
+    .control-group input {
       appearance: none;
       background: var(--surface-alt);
       color: var(--text);
@@ -248,6 +249,37 @@
       </div>
     </section>
 
+    <section class="card compose-wrap" style="margin-block-start: 1.25rem;" aria-label="RTSP substream URL helper">
+      <div class="compose-head">
+        <h2>RTSP Substream URL Helper</h2>
+        <div class="copy-wrap">
+          <button type="button" class="copy-button" command="--copy" commandfor="rtsp-out" aria-label="Copy RTSP substream URL">
+            <span aria-hidden="true">Copy</span>
+          </button>
+          <span class="tip" role="status"></span>
+        </div>
+      </div>
+      <div class="calc-grid">
+        <div class="control-group">
+          <label for="rtsp-brand">Camera Brand</label>
+          <select id="rtsp-brand">
+            <option value="tapo" selected>Tapo C222 / C200 / C110</option>
+            <option value="reolink">Reolink (5MP / 4K)</option>
+            <option value="hikvision">Hikvision</option>
+            <option value="dahua">Dahua / Amcrest</option>
+            <option value="onvif">Generic ONVIF Substream</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="rtsp-ip">Camera Local IP</label>
+          <input id="rtsp-ip" type="text" value="192.168.1.50" placeholder="192.168.1.50" inputmode="decimal">
+        </div>
+      </div>
+      <div class="code-box">
+        <pre><code id="rtsp-out">rtsp://USER:PASS@192.168.1.50:554/stream2</code></pre>
+      </div>
+    </section>
+
     <div class="cta-row" style="margin-block-start: 1.5rem;">
       <a class="btn btn-primary" href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgunerii55-ui%2Fwhoiscam" target="_blank" rel="noopener noreferrer">1-Click Add to Home Assistant</a>
       <a class="btn btn-ghost" href="./livingplan/spot-picker.html">Open LivingPlan Spot Picker v2</a>
@@ -293,6 +325,23 @@
       const outTierNote = document.getElementById('out-tier-note');
       const outAdvice = document.getElementById('out-advice');
       const composeOut = document.getElementById('compose-out');
+      const rtspBrand = document.getElementById('rtsp-brand');
+      const rtspIp = document.getElementById('rtsp-ip');
+      const rtspOut = document.getElementById('rtsp-out');
+
+      const RTSP_PATHS = {
+        tapo: '/stream2',
+        reolink: '/h264Preview_01_sub',
+        hikvision: '/Streaming/Channels/102',
+        dahua: '/cam/realmonitor?channel=1&subtype=1',
+        onvif: '/substream'
+      };
+
+      function updateRtsp() {
+        const ip = (rtspIp.value || '').trim().replace(/\s+/g, '') || '192.168.1.50';
+        const suffix = RTSP_PATHS[rtspBrand.value] || '/substream';
+        rtspOut.textContent = 'rtsp://USER:PASS@' + ip + ':554' + suffix;
+      }
 
       let cams = 1;
 
@@ -376,6 +425,9 @@ ${shmBlock}    ports:
         el.addEventListener('change', update);
       });
 
+      rtspBrand.addEventListener('change', updateRtsp);
+      rtspIp.addEventListener('input', updateRtsp);
+
       function legacyCopy(text) {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -431,6 +483,7 @@ ${shmBlock}    ports:
       }
 
       update();
+      updateRtsp();
     })();
   </script>
 </body>

@@ -57,6 +57,48 @@
       background: rgba(56, 189, 248, 0.10);
       border-radius: 8px;
       pointer-events: none;
+      transition: opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    .zone-box.fx-lamp {
+      border-color: rgba(251, 191, 36, 0.9);
+      background: radial-gradient(circle, rgba(251, 191, 36, 0.42) 0%, rgba(251, 191, 36, 0.06) 72%);
+      animation: fxPulseWarm 2.6s ease-in-out infinite;
+    }
+    .zone-box.fx-radiator {
+      border-color: rgba(248, 113, 113, 0.9);
+      background: radial-gradient(ellipse at center, rgba(248, 113, 113, 0.44) 0%, rgba(251, 146, 60, 0.08) 72%);
+      animation: fxPulseWarm 2.1s ease-in-out infinite;
+    }
+    .zone-box.fx-ac {
+      border-color: rgba(56, 189, 248, 0.95);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.36) 0%, rgba(14, 165, 233, 0.06) 85%);
+      animation: fxShimmerCool 2.4s ease-in-out infinite;
+    }
+    .zone-box.fx-stove {
+      border-color: rgba(251, 146, 60, 0.95);
+      background: radial-gradient(circle at 50% 62%, rgba(251, 146, 60, 0.42) 0%, rgba(248, 250, 252, 0.16) 58%, transparent 80%);
+      animation: fxPulseWarm 1.9s ease-in-out infinite;
+    }
+    .zone-box.fx-fridge {
+      border-color: rgba(147, 197, 253, 0.95);
+      background: radial-gradient(circle at 50% 35%, rgba(191, 219, 254, 0.45) 0%, rgba(56, 189, 248, 0.08) 75%);
+      animation: fxShimmerCool 3.0s ease-in-out infinite;
+    }
+    .zone-box.fx-off {
+      animation: none;
+      border-color: rgba(56, 189, 248, 0.85);
+      background: rgba(56, 189, 248, 0.10);
+    }
+    @keyframes fxPulseWarm {
+      0%, 100% { filter: brightness(0.95); box-shadow: 0 0 10px rgba(251, 191, 36, 0.18); }
+      50% { filter: brightness(1.18); box-shadow: 0 0 22px rgba(251, 146, 60, 0.42); }
+    }
+    @keyframes fxShimmerCool {
+      0%, 100% { filter: brightness(0.95); box-shadow: 0 0 10px rgba(56, 189, 248, 0.18); }
+      50% { filter: brightness(1.16); box-shadow: 0 0 22px rgba(56, 189, 248, 0.45); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .zone-box.fx-lamp, .zone-box.fx-radiator, .zone-box.fx-ac, .zone-box.fx-stove, .zone-box.fx-fridge { animation: none; }
     }
     .pin {
       position: absolute;
@@ -86,7 +128,7 @@
     }
     .pin-row {
       display: grid;
-      grid-template-columns: auto 1.2fr 1fr 3.4rem 3.4rem auto;
+      grid-template-columns: auto 1.15fr 0.95fr 3.2rem 3.2rem 5.6rem auto;
       gap: 0.4rem;
       align-items: center;
       padding: 0.45rem 0.55rem;
@@ -94,10 +136,11 @@
       background: var(--surface-2);
       border: 1px solid var(--border);
     }
-    @media (max-width: 640px) {
+    @media (max-width: 720px) {
       .pin-row { grid-template-columns: auto 1fr 1fr; }
     }
-    .pin-row input {
+    .pin-row input,
+    .pin-row select {
       width: 100%;
       min-width: 0;
       padding: 0.35rem 0.45rem;
@@ -202,6 +245,7 @@
         <div class="quick-lights">
           <label class="btn-secondary" for="file-input" style="cursor:pointer;">Upload Floorplan</label>
           <input id="file-input" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+          <button type="button" id="btn-fx-preview" class="btn-secondary" aria-pressed="true">Live FX: On</button>
           <button type="button" id="btn-dl-png" class="btn-secondary">Download tap_transparent.png</button>
           <button type="button" id="btn-clear" class="btn-ghost">Clear Pins</button>
         </div>
@@ -258,17 +302,19 @@
     const snippetOut = document.getElementById('snippet-out');
     const fileInput = document.getElementById('file-input');
     const btnDemo = document.getElementById('btn-demo-img');
+    const btnFxPreview = document.getElementById('btn-fx-preview');
     const btnDlPng = document.getElementById('btn-dl-png');
     const btnClear = document.getElementById('btn-clear');
     const tabYaml = document.getElementById('tab-yaml');
     const tabJs = document.getElementById('tab-js');
 
     let mode = 'yaml';
+    let fxPreview = true;
     let dragIdx = -1;
     let suppressStageClick = false;
     let pins = [
-      { left: 24.5, top: 61.0, width: 14, height: 14, entity: 'light.living_room', label: 'Living Room' },
-      { left: 49.0, top: 27.5, width: 14, height: 14, entity: 'light.kitchen', label: 'Kitchen' }
+      { left: 24.5, top: 61.0, width: 14, height: 14, fx: 'lamp', entity: 'light.living_room', label: 'Living Room' },
+      { left: 49.0, top: 27.5, width: 14, height: 14, fx: 'stove', entity: 'light.kitchen', label: 'Kitchen' }
     ];
 
     function clampPct(v, min = 0, max = 100) {
@@ -316,7 +362,7 @@
           `      top: ${p.top}%`,
           `      width: ${w}%`,
           `      height: ${h}%`,
-          `    # ${lbl}`
+          `    # ${lbl} (fx: ${p.fx || 'lamp'})`
         );
       }
       return lines.join('\n');
@@ -324,7 +370,7 @@
 
     function buildJs() {
       const items = pins.map((p) =>
-        `  { left: ${p.left}, top: ${p.top}, label: ${JSON.stringify(p.label || p.entity)} }`
+        `  { left: ${p.left}, top: ${p.top}, fx: ${JSON.stringify(p.fx || 'lamp')}, label: ${JSON.stringify(p.label || p.entity)} }`
       );
       return `const SPOTS = [\n${items.join(',\n')}\n];`;
     }
@@ -335,8 +381,9 @@
 
       if (!planImg.hidden) {
         pins.forEach((p, idx) => {
+          const fxType = p.fx || 'lamp';
           const box = document.createElement('div');
-          box.className = 'zone-box';
+          box.className = 'zone-box ' + (fxPreview && fxType !== 'none' ? `fx-${fxType}` : 'fx-off');
           box.setAttribute('aria-hidden', 'true');
           box.style.setProperty('--spot-x', `${p.left}%`);
           box.style.setProperty('--spot-y', `${p.top}%`);
@@ -439,6 +486,25 @@
           updateCode();
         });
 
+        const fxSelect = document.createElement('select');
+        fxSelect.className = 'fx-select';
+        fxSelect.setAttribute('aria-label', `Pin ${idx + 1} CSS effect type`);
+        ['lamp', 'radiator', 'ac', 'stove', 'fridge', 'none'].forEach((optVal) => {
+          const opt = document.createElement('option');
+          opt.value = optVal;
+          opt.textContent = optVal;
+          if ((p.fx || 'lamp') === optVal) opt.selected = true;
+          fxSelect.appendChild(opt);
+        });
+        fxSelect.addEventListener('change', () => {
+          pins[idx].fx = fxSelect.value;
+          const zb = stage.querySelectorAll('.zone-box')[idx];
+          if (zb) {
+            zb.className = 'zone-box ' + (fxPreview && fxSelect.value !== 'none' ? `fx-${fxSelect.value}` : 'fx-off');
+          }
+          updateCode();
+        });
+
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn-ghost btn-sm';
@@ -448,7 +514,7 @@
           render();
         });
 
-        li.append(num, entInput, lblInput, wInput, hInput, delBtn);
+        li.append(num, entInput, lblInput, wInput, hInput, fxSelect, delBtn);
         pinList.appendChild(li);
       });
 
@@ -466,7 +532,14 @@
       const left = clampPct(((ev.clientX - rect.left) / rect.width) * 100);
       const top = clampPct(((ev.clientY - rect.top) / rect.height) * 100);
       const n = pins.length + 1;
-      pins.push({ left, top, width: 14, height: 14, entity: `light.zone_${n}`, label: `Zone ${n}` });
+      pins.push({ left, top, width: 14, height: 14, fx: 'lamp', entity: `light.zone_${n}`, label: `Zone ${n}` });
+      render();
+    });
+
+    btnFxPreview.addEventListener('click', () => {
+      fxPreview = !fxPreview;
+      btnFxPreview.setAttribute('aria-pressed', fxPreview ? 'true' : 'false');
+      btnFxPreview.textContent = fxPreview ? 'Live FX: On' : 'Live FX: Off';
       render();
     });
 
