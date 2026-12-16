@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <title>Free 3D Floorplan Spot Picker &amp; HA YAML Generator — LivingPlan</title>
-  <meta name="description" content="Click any spot on your Home Assistant floorplan image in your browser (zero server uploads) to generate sub-pixel-safe picture-elements YAML and livingplan-fx.js SPOTS coordinates.">
+  <meta name="description" content="Click or drag pins on your Home Assistant floorplan image in your browser (zero server uploads) to generate sub-pixel-safe picture-elements YAML, tap_transparent.png, and livingplan-fx.js coordinates.">
   <link rel="canonical" href="https://gunerii55-ui.github.io/livingplan/spot-picker.html">
   <link rel="stylesheet" href="./style.css">
   <style>
@@ -29,6 +29,7 @@
       place-items: center;
       cursor: crosshair;
       user-select: none;
+      touch-action: none;
     }
     .canvas-stage.has-image {
       border-style: solid;
@@ -45,6 +46,18 @@
       padding: 2.2rem 1.2rem;
       max-width: 420px;
     }
+    .zone-box {
+      position: absolute;
+      left: var(--spot-x, 50%);
+      top: var(--spot-y, 50%);
+      width: var(--spot-w, 14%);
+      height: var(--spot-h, 14%);
+      transform: translate(-50%, -50%);
+      border: 1.5px dashed rgba(56, 189, 248, 0.85);
+      background: rgba(56, 189, 248, 0.10);
+      border-radius: 8px;
+      pointer-events: none;
+    }
     .pin {
       position: absolute;
       left: var(--spot-x, 50%);
@@ -59,13 +72,11 @@
       color: #ffffff;
       font-size: 0.75rem;
       font-weight: 700;
-      cursor: pointer;
+      cursor: grab;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      touch-action: none;
     }
-    .pin[aria-pressed="true"] {
-      background: #f59e0b;
-      color: #0b1120;
-    }
+    .pin:active { cursor: grabbing; }
     .pin-list {
       list-style: none;
       margin: 0.75rem 0 0;
@@ -75,23 +86,26 @@
     }
     .pin-row {
       display: grid;
-      grid-template-columns: auto 1fr 1fr auto;
-      gap: 0.45rem;
+      grid-template-columns: auto 1.2fr 1fr 3.4rem 3.4rem auto;
+      gap: 0.4rem;
       align-items: center;
       padding: 0.45rem 0.55rem;
       border-radius: 8px;
       background: var(--surface-2);
       border: 1px solid var(--border);
     }
+    @media (max-width: 640px) {
+      .pin-row { grid-template-columns: auto 1fr 1fr; }
+    }
     .pin-row input {
       width: 100%;
       min-width: 0;
-      padding: 0.35rem 0.5rem;
+      padding: 0.35rem 0.45rem;
       border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-size: 0.84rem;
+      font-size: 0.82rem;
     }
     .tabs {
       display: flex;
@@ -183,22 +197,23 @@
       <div class="panel-head">
         <div>
           <h1 id="picker-title">3D Floorplan % Spot Picker &amp; Home Assistant YAML Generator</h1>
-          <p class="muted">Everything stays in your browser (zero uploads). Drop your floorplan, click interactive spots, and copy offline-safe YAML or <code>livingplan-fx.js</code> coordinates.</p>
+          <p class="muted">Zero server uploads. Click to add pins, drag pins to adjust exact 0.1% spots and zone sizes, and copy offline-safe YAML or download <code>tap_transparent.png</code>.</p>
         </div>
         <div class="quick-lights">
           <label class="btn-secondary" for="file-input" style="cursor:pointer;">Upload Floorplan</label>
           <input id="file-input" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+          <button type="button" id="btn-dl-png" class="btn-secondary">Download tap_transparent.png</button>
           <button type="button" id="btn-clear" class="btn-ghost">Clear Pins</button>
         </div>
       </div>
 
       <div class="picker-grid">
         <div>
-          <div id="stage" class="canvas-stage" aria-label="Floorplan image canvas. Click anywhere to place a coordinate pin.">
+          <div id="stage" class="canvas-stage" aria-label="Floorplan image canvas. Click to place a pin or drag an existing pin to reposition.">
             <img id="plan-img" alt="Uploaded smart home floorplan" hidden width="1344" height="756">
             <div id="drop-hint" class="drop-hint">
               <p><strong>Drop a PNG/JPG/WebP floorplan here</strong> or click <em>Load Demo 3D Plan</em> above.</p>
-              <p class="muted">Every click computes exact CSS percentages (<code>left: X%</code>, <code>top: Y%</code>) with zero gray-box entity bindings.</p>
+              <p class="muted">Every pin updates exact CSS percentages (<code>left: X%</code>, <code>top: Y%</code>) with zero gray-box entity bindings.</p>
             </div>
           </div>
 
@@ -243,15 +258,22 @@
     const snippetOut = document.getElementById('snippet-out');
     const fileInput = document.getElementById('file-input');
     const btnDemo = document.getElementById('btn-demo-img');
+    const btnDlPng = document.getElementById('btn-dl-png');
     const btnClear = document.getElementById('btn-clear');
     const tabYaml = document.getElementById('tab-yaml');
     const tabJs = document.getElementById('tab-js');
 
     let mode = 'yaml';
+    let dragIdx = -1;
+    let suppressStageClick = false;
     let pins = [
-      { left: 24.5, top: 61.0, entity: 'light.living_room', label: 'Living Room' },
-      { left: 49.0, top: 27.5, entity: 'light.kitchen', label: 'Kitchen' }
+      { left: 24.5, top: 61.0, width: 14, height: 14, entity: 'light.living_room', label: 'Living Room' },
+      { left: 49.0, top: 27.5, width: 14, height: 14, entity: 'light.kitchen', label: 'Kitchen' }
     ];
+
+    function clampPct(v, min = 0, max = 100) {
+      return Number(Math.max(min, Math.min(max, v)).toFixed(1));
+    }
 
     function showImage(src) {
       planImg.src = src;
@@ -278,6 +300,8 @@
       for (const p of pins) {
         const ent = escapeYaml(p.entity) || 'light.room';
         const lbl = escapeYaml(p.label) || ent;
+        const w = clampPct(p.width || 14, 2, 100);
+        const h = clampPct(p.height || 14, 2, 100);
         lines.push(
           '  - type: image',
           '    # Uses transparent 2x2 PNG + call-service so HA reloads never show gray 404 boxes',
@@ -290,8 +314,8 @@
           '    style:',
           `      left: ${p.left}%`,
           `      top: ${p.top}%`,
-          '      width: 14%',
-          '      height: 14%',
+          `      width: ${w}%`,
+          `      height: ${h}%`,
           `    # ${lbl}`
         );
       }
@@ -306,24 +330,58 @@
     }
 
     function render() {
-      stage.querySelectorAll('.pin').forEach((el) => el.remove());
+      stage.querySelectorAll('.pin, .zone-box').forEach((el) => el.remove());
       pinList.textContent = '';
 
       if (!planImg.hidden) {
         pins.forEach((p, idx) => {
+          const box = document.createElement('div');
+          box.className = 'zone-box';
+          box.setAttribute('aria-hidden', 'true');
+          box.style.setProperty('--spot-x', `${p.left}%`);
+          box.style.setProperty('--spot-y', `${p.top}%`);
+          box.style.setProperty('--spot-w', `${p.width || 14}%`);
+          box.style.setProperty('--spot-h', `${p.height || 14}%`);
+
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'pin';
           btn.style.setProperty('--spot-x', `${p.left}%`);
           btn.style.setProperty('--spot-y', `${p.top}%`);
           btn.textContent = String(idx + 1);
-          btn.setAttribute('aria-label', `Remove pin ${idx + 1}: ${p.label} (${p.left}%, ${p.top}%)`);
-          btn.addEventListener('click', (ev) => {
+          btn.setAttribute('aria-label', `Drag pin ${idx + 1}: ${p.label} (${p.left}%, ${p.top}%)`);
+
+          btn.addEventListener('pointerdown', (ev) => {
             ev.stopPropagation();
-            pins.splice(idx, 1);
-            render();
+            dragIdx = idx;
+            btn.setPointerCapture(ev.pointerId);
           });
-          stage.appendChild(btn);
+          btn.addEventListener('pointermove', (ev) => {
+            if (dragIdx !== idx) return;
+            const rect = planImg.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            p.left = clampPct(((ev.clientX - rect.left) / rect.width) * 100);
+            p.top = clampPct(((ev.clientY - rect.top) / rect.height) * 100);
+            box.style.setProperty('--spot-x', `${p.left}%`);
+            box.style.setProperty('--spot-y', `${p.top}%`);
+            btn.style.setProperty('--spot-x', `${p.left}%`);
+            btn.style.setProperty('--spot-y', `${p.top}%`);
+            const badge = pinList.children[idx]?.querySelector('.coord-badge');
+            if (badge) badge.textContent = `#${idx + 1} (${p.left}%, ${p.top}%)`;
+            updateCode();
+          });
+          btn.addEventListener('pointerup', (ev) => {
+            if (dragIdx === idx) {
+              dragIdx = -1;
+              suppressStageClick = true;
+              setTimeout(() => { suppressStageClick = false; }, 50);
+              if (btn.hasPointerCapture(ev.pointerId)) btn.releasePointerCapture(ev.pointerId);
+              render();
+            }
+          });
+          btn.addEventListener('click', (ev) => ev.stopPropagation());
+
+          stage.append(box, btn);
         });
       }
 
@@ -332,7 +390,7 @@
         li.className = 'pin-row';
 
         const num = document.createElement('span');
-        num.className = 'badge';
+        num.className = 'badge coord-badge';
         num.textContent = `#${idx + 1} (${p.left}%, ${p.top}%)`;
 
         const entInput = document.createElement('input');
@@ -353,6 +411,34 @@
           updateCode();
         });
 
+        const wInput = document.createElement('input');
+        wInput.type = 'number';
+        wInput.min = '2';
+        wInput.max = '100';
+        wInput.step = '1';
+        wInput.value = String(p.width || 14);
+        wInput.setAttribute('aria-label', `Pin ${idx + 1} zone width percentage`);
+        wInput.addEventListener('input', () => {
+          pins[idx].width = clampPct(Number(wInput.value) || 14, 2, 100);
+          const zb = stage.querySelectorAll('.zone-box')[idx];
+          if (zb) zb.style.setProperty('--spot-w', `${pins[idx].width}%`);
+          updateCode();
+        });
+
+        const hInput = document.createElement('input');
+        hInput.type = 'number';
+        hInput.min = '2';
+        hInput.max = '100';
+        hInput.step = '1';
+        hInput.value = String(p.height || 14);
+        hInput.setAttribute('aria-label', `Pin ${idx + 1} zone height percentage`);
+        hInput.addEventListener('input', () => {
+          pins[idx].height = clampPct(Number(hInput.value) || 14, 2, 100);
+          const zb = stage.querySelectorAll('.zone-box')[idx];
+          if (zb) zb.style.setProperty('--spot-h', `${pins[idx].height}%`);
+          updateCode();
+        });
+
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn-ghost btn-sm';
@@ -362,7 +448,7 @@
           render();
         });
 
-        li.append(num, entInput, lblInput, delBtn);
+        li.append(num, entInput, lblInput, wInput, hInput, delBtn);
         pinList.appendChild(li);
       });
 
@@ -374,14 +460,13 @@
     }
 
     stage.addEventListener('click', (ev) => {
-      if (planImg.hidden) return;
+      if (planImg.hidden || suppressStageClick || dragIdx !== -1) return;
       const rect = planImg.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const left = Number((((ev.clientX - rect.left) / rect.width) * 100).toFixed(1));
-      const top = Number((((ev.clientY - rect.top) / rect.height) * 100).toFixed(1));
-      if (left < 0 || left > 100 || top < 0 || top > 100) return;
+      const left = clampPct(((ev.clientX - rect.left) / rect.width) * 100);
+      const top = clampPct(((ev.clientY - rect.top) / rect.height) * 100);
       const n = pins.length + 1;
-      pins.push({ left, top, entity: `light.zone_${n}`, label: `Zone ${n}` });
+      pins.push({ left, top, width: 14, height: 14, entity: `light.zone_${n}`, label: `Zone ${n}` });
       render();
     });
 
@@ -401,6 +486,20 @@
     btnClear.addEventListener('click', () => {
       pins = [];
       render();
+    });
+
+    btnDlPng.addEventListener('click', () => {
+      const c = document.createElement('canvas');
+      c.width = 2;
+      c.height = 2;
+      c.toBlob((blob) => {
+        if (!blob) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'tap_transparent.png';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      }, 'image/png');
     });
 
     tabYaml.addEventListener('click', () => {
