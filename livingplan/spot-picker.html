@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Free 3D Floorplan Spot Picker &amp; HA YAML Generator — LivingPlan</title>
+  <meta name="description" content="Click any spot on your Home Assistant floorplan image in your browser (zero server uploads) to generate sub-pixel-safe picture-elements YAML and livingplan-fx.js SPOTS coordinates.">
+  <link rel="canonical" href="https://gunerii55-ui.github.io/livingplan/spot-picker.html">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .picker-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
+      gap: 1.1rem;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .picker-grid { grid-template-columns: 1fr; }
+    }
+    .canvas-stage {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px dashed var(--border);
+      background: var(--surface-2);
+      min-height: 280px;
+      display: grid;
+      place-items: center;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .canvas-stage.has-image {
+      border-style: solid;
+      display: block;
+    }
+    .canvas-stage img {
+      display: block;
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+    }
+    .drop-hint {
+      text-align: center;
+      padding: 2.2rem 1.2rem;
+      max-width: 420px;
+    }
+    .pin {
+      position: absolute;
+      left: var(--spot-x, 50%);
+      top: var(--spot-y, 50%);
+      transform: translate(-50%, -50%);
+      min-inline-size: 26px;
+      min-block-size: 26px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      background: #0284c7;
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+    .pin[aria-pressed="true"] {
+      background: #f59e0b;
+      color: #0b1120;
+    }
+    .pin-list {
+      list-style: none;
+      margin: 0.75rem 0 0;
+      padding: 0;
+      display: grid;
+      gap: 0.45rem;
+    }
+    .pin-row {
+      display: grid;
+      grid-template-columns: auto 1fr 1fr auto;
+      gap: 0.45rem;
+      align-items: center;
+      padding: 0.45rem 0.55rem;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .pin-row input {
+      width: 100%;
+      min-width: 0;
+      padding: 0.35rem 0.5rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.84rem;
+    }
+    .tabs {
+      display: flex;
+      gap: 0.45rem;
+      margin-bottom: 0.6rem;
+    }
+    .tabs button[aria-selected="true"] {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .copy-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .copy-button {
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-button .check-icon { display: none; }
+    .copy-button[data-copied] .copy-icon { display: none; }
+    .copy-button[data-copied] .check-icon { display: inline; }
+    .tip {
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      font-size: 0.78rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .copy-button[data-copied] + .tip,
+    .copy-button[data-failed] + .tip {
+      opacity: 1;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tip { transition: opacity 0.01ms; }
+    }
+    .output-pre {
+      margin: 0;
+      padding: 0.85rem;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      max-height: 430px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>LivingPlan</span>
+        <span class="badge">Free Spot Picker</span>
+      </div>
+      <nav class="top-actions" aria-label="Tool navigation">
+        <a class="btn-ghost" href="./">Live 3D Demo</a>
+        <a class="btn-secondary" href="https://github.com/gunerii55-ui/livingplan-ha-3d-floorplan" target="_blank" rel="noopener">GitHub MIT Kit</a>
+        <button type="button" id="btn-demo-img" class="btn-primary">Load Demo 3D Plan</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="panel" aria-labelledby="picker-title">
+      <div class="panel-head">
+        <div>
+          <h1 id="picker-title">3D Floorplan % Spot Picker &amp; Home Assistant YAML Generator</h1>
+          <p class="muted">Everything stays in your browser (zero uploads). Drop your floorplan, click interactive spots, and copy offline-safe YAML or <code>livingplan-fx.js</code> coordinates.</p>
+        </div>
+        <div class="quick-lights">
+          <label class="btn-secondary" for="file-input" style="cursor:pointer;">Upload Floorplan</label>
+          <input id="file-input" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+          <button type="button" id="btn-clear" class="btn-ghost">Clear Pins</button>
+        </div>
+      </div>
+
+      <div class="picker-grid">
+        <div>
+          <div id="stage" class="canvas-stage" aria-label="Floorplan image canvas. Click anywhere to place a coordinate pin.">
+            <img id="plan-img" alt="Uploaded smart home floorplan" hidden width="1344" height="756">
+            <div id="drop-hint" class="drop-hint">
+              <p><strong>Drop a PNG/JPG/WebP floorplan here</strong> or click <em>Load Demo 3D Plan</em> above.</p>
+              <p class="muted">Every click computes exact CSS percentages (<code>left: X%</code>, <code>top: Y%</code>) with zero gray-box entity bindings.</p>
+            </div>
+          </div>
+
+          <ul id="pin-list" class="pin-list" aria-label="Placed floorplan spots"></ul>
+        </div>
+
+        <aside aria-label="Generated configuration output">
+          <div class="code-head" style="margin-bottom:0.5rem;">
+            <div class="tabs" role="tablist" aria-label="Output format">
+              <button type="button" id="tab-yaml" class="btn-secondary btn-sm" role="tab" aria-selected="true">HA picture-elements YAML</button>
+              <button type="button" id="tab-js" class="btn-secondary btn-sm" role="tab" aria-selected="false">livingplan-fx.js SPOTS</button>
+            </div>
+            <span class="copy-wrap">
+              <button type="button" class="copy-button" command="--copy" commandfor="snippet-out" aria-label="Copy generated floorplan code">
+                <span class="copy-icon" aria-hidden="true">Copy</span>
+                <span class="check-icon" aria-hidden="true">Done</span>
+              </button>
+              <span class="tip" role="status"></span>
+            </span>
+          </div>
+          <pre role="region" aria-label="Generated Home Assistant output" tabindex="0" class="output-pre"><code id="snippet-out"></code></pre>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span class="muted">LivingPlan — 100% client-side, MIT Starter Kit</span>
+      <div class="footer-links">
+        <a href="./">Live 3D Demo</a>
+        <a href="https://github.com/gunerii55-ui/livingplan-ha-3d-floorplan" target="_blank" rel="noopener">GitHub &amp; HACS Plugin</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const stage = document.getElementById('stage');
+    const planImg = document.getElementById('plan-img');
+    const dropHint = document.getElementById('drop-hint');
+    const pinList = document.getElementById('pin-list');
+    const snippetOut = document.getElementById('snippet-out');
+    const fileInput = document.getElementById('file-input');
+    const btnDemo = document.getElementById('btn-demo-img');
+    const btnClear = document.getElementById('btn-clear');
+    const tabYaml = document.getElementById('tab-yaml');
+    const tabJs = document.getElementById('tab-js');
+
+    let mode = 'yaml';
+    let pins = [
+      { left: 24.5, top: 61.0, entity: 'light.living_room', label: 'Living Room' },
+      { left: 49.0, top: 27.5, entity: 'light.kitchen', label: 'Kitchen' }
+    ];
+
+    function showImage(src) {
+      planImg.src = src;
+      planImg.hidden = false;
+      dropHint.hidden = true;
+      stage.classList.add('has-image');
+      render();
+    }
+
+    function escapeYaml(val) {
+      return String(val || '').replace(/[\r\n"]/g, ' ').trim();
+    }
+
+    function buildYaml() {
+      const lines = [
+        'type: picture-elements',
+        'image: /local/livingplan/day_off.png',
+        'elements:'
+      ];
+      if (!pins.length) {
+        lines.push('  # Click on the floorplan to add interactive tap spots');
+        return lines.join('\n');
+      }
+      for (const p of pins) {
+        const ent = escapeYaml(p.entity) || 'light.room';
+        const lbl = escapeYaml(p.label) || ent;
+        lines.push(
+          '  - type: image',
+          '    # Uses transparent 2x2 PNG + call-service so HA reloads never show gray 404 boxes',
+          '    image: /local/livingplan/tap_transparent.png',
+          '    tap_action:',
+          '      action: call-service',
+          '      service: homeassistant.toggle',
+          '      service_data:',
+          `        entity_id: ${ent}`,
+          '    style:',
+          `      left: ${p.left}%`,
+          `      top: ${p.top}%`,
+          '      width: 14%',
+          '      height: 14%',
+          `    # ${lbl}`
+        );
+      }
+      return lines.join('\n');
+    }
+
+    function buildJs() {
+      const items = pins.map((p) =>
+        `  { left: ${p.left}, top: ${p.top}, label: ${JSON.stringify(p.label || p.entity)} }`
+      );
+      return `const SPOTS = [\n${items.join(',\n')}\n];`;
+    }
+
+    function render() {
+      stage.querySelectorAll('.pin').forEach((el) => el.remove());
+      pinList.textContent = '';
+
+      if (!planImg.hidden) {
+        pins.forEach((p, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pin';
+          btn.style.setProperty('--spot-x', `${p.left}%`);
+          btn.style.setProperty('--spot-y', `${p.top}%`);
+          btn.textContent = String(idx + 1);
+          btn.setAttribute('aria-label', `Remove pin ${idx + 1}: ${p.label} (${p.left}%, ${p.top}%)`);
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            pins.splice(idx, 1);
+            render();
+          });
+          stage.appendChild(btn);
+        });
+      }
+
+      pins.forEach((p, idx) => {
+        const li = document.createElement('li');
+        li.className = 'pin-row';
+
+        const num = document.createElement('span');
+        num.className = 'badge';
+        num.textContent = `#${idx + 1} (${p.left}%, ${p.top}%)`;
+
+        const entInput = document.createElement('input');
+        entInput.type = 'text';
+        entInput.value = p.entity;
+        entInput.setAttribute('aria-label', `Pin ${idx + 1} Home Assistant entity ID`);
+        entInput.addEventListener('input', () => {
+          pins[idx].entity = entInput.value;
+          updateCode();
+        });
+
+        const lblInput = document.createElement('input');
+        lblInput.type = 'text';
+        lblInput.value = p.label;
+        lblInput.setAttribute('aria-label', `Pin ${idx + 1} spot label`);
+        lblInput.addEventListener('input', () => {
+          pins[idx].label = lblInput.value;
+          updateCode();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-ghost btn-sm';
+        delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', () => {
+          pins.splice(idx, 1);
+          render();
+        });
+
+        li.append(num, entInput, lblInput, delBtn);
+        pinList.appendChild(li);
+      });
+
+      updateCode();
+    }
+
+    function updateCode() {
+      snippetOut.textContent = mode === 'yaml' ? buildYaml() : buildJs();
+    }
+
+    stage.addEventListener('click', (ev) => {
+      if (planImg.hidden) return;
+      const rect = planImg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const left = Number((((ev.clientX - rect.left) / rect.width) * 100).toFixed(1));
+      const top = Number((((ev.clientY - rect.top) / rect.height) * 100).toFixed(1));
+      if (left < 0 || left > 100 || top < 0 || top > 100) return;
+      const n = pins.length + 1;
+      pins.push({ left, top, entity: `light.zone_${n}`, label: `Zone ${n}` });
+      render();
+    });
+
+    stage.addEventListener('dragover', (ev) => ev.preventDefault());
+    stage.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      const file = ev.dataTransfer?.files?.[0];
+      if (file && file.type.startsWith('image/')) showImage(URL.createObjectURL(file));
+    });
+
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      if (file) showImage(URL.createObjectURL(file));
+    });
+
+    btnDemo.addEventListener('click', () => showImage('./assets/base_day.jpg'));
+    btnClear.addEventListener('click', () => {
+      pins = [];
+      render();
+    });
+
+    tabYaml.addEventListener('click', () => {
+      mode = 'yaml';
+      tabYaml.setAttribute('aria-selected', 'true');
+      tabJs.setAttribute('aria-selected', 'false');
+      updateCode();
+    });
+
+    tabJs.addEventListener('click', () => {
+      mode = 'js';
+      tabJs.setAttribute('aria-selected', 'true');
+      tabYaml.setAttribute('aria-selected', 'false');
+      updateCode();
+    });
+
+    const timers = new WeakMap();
+    let lastMessage = '';
+
+    function report(button, ok) {
+      const tip = button.nextElementSibling;
+      clearTimeout(timers.get(button));
+      button.removeAttribute('data-copied');
+      button.removeAttribute('data-failed');
+      let message = ok ? 'Copied' : 'Copy failed';
+      if (message === lastMessage) message += '\u00A0';
+      lastMessage = message;
+      tip.textContent = '';
+      void button.offsetWidth;
+      button.setAttribute(ok ? 'data-copied' : 'data-failed', '');
+      requestAnimationFrame(() => { tip.textContent = message; });
+      timers.set(button, setTimeout(() => {
+        button.removeAttribute('data-copied');
+        button.removeAttribute('data-failed');
+        tip.textContent = '';
+      }, 2000));
+    }
+
+    function legacyCopy(text) {
+      const previousFocus = document.activeElement;
+      const field = Object.assign(document.createElement('textarea'), { value: text });
+      field.setAttribute('readonly', '');
+      field.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+      document.body.append(field);
+      field.select();
+      try {
+        return document.execCommand('copy');
+      } finally {
+        field.remove();
+        previousFocus?.focus({ preventScroll: true });
+      }
+    }
+
+    async function copy(button, target) {
+      const text = target.innerText.trim();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        report(button, true);
+      } catch {
+        if (legacyCopy(text)) {
+          report(button, true);
+        } else {
+          report(button, false);
+        }
+      }
+    }
+
+    document.addEventListener('command', (event) => {
+      if (event.command === '--copy') copy(event.source, event.target);
+    }, true);
+
+    if (!('CommandEvent' in window)) {
+      document.addEventListener('click', (event) => {
+        if (event.defaultPrevented) return;
+        const button = event.target.closest('button[command^="--copy"]');
+        if (!button) return;
+        const target = document.getElementById(button.getAttribute('commandfor'));
+        if (target) copy(button, target);
+      });
+    }
+
+    showImage('./assets/base_day.jpg');
+  </script>
+</body>
+</html>
