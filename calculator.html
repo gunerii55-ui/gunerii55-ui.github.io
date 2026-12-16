@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhoIsCam — Pi 5 Hardware Sizing Calculator &amp; Docker Compose Generator</title>
+  <meta name="description" content="Estimate Raspberry Pi 5, Pi 4, Intel N100, and x86 NAS CPU, RAM, and /dev/shm headroom for WhoIsCam local RTSP vision and generate a ready-to-run docker-compose.yml.">
+  <link rel="canonical" href="https://gunerii55-ui.github.io/calculator.html">
+  <meta property="og:title" content="WhoIsCam — Pi 5 Hardware Sizing Calculator &amp; Docker Compose Generator">
+  <meta property="og:description" content="Plan Raspberry Pi 5 CPU, RAM, and /dev/shm tmpfs sizing for local face and 16h outfit ReID without Coral TPU.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://gunerii55-ui.github.io/calculator.html">
+  <link rel="stylesheet" href="./site.css">
+  <style>
+    .calc-shell { max-inline-size: 920px; margin-inline: auto; padding-block: 3rem 1.5rem; }
+    .calc-header { text-align: center; margin-block-end: 2rem; }
+    .calc-header h1 { margin: 0 0 0.65rem; font-size: clamp(1.85rem, 4vw, 2.55rem); line-height: 1.15; letter-spacing: -0.03em; }
+    .calc-header p { margin: 0 auto; max-inline-size: 620px; color: var(--muted); }
+    .calc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-block-end: 1.25rem; }
+    .control-group { display: flex; flex-direction: column; gap: 0.45rem; }
+    .control-group label { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+    .control-group select {
+      appearance: none;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.85rem;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    .segmented { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; }
+    .segmented button {
+      padding: 0.6rem 0.5rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+    .segmented button[aria-pressed="true"] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .toggle-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem 1.5rem;
+      padding-block-start: 0.5rem;
+      border-block-start: 1px solid var(--border);
+    }
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.92rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .check-label input { inline-size: 1.05rem; block-size: 1.05rem; accent-color: var(--accent); }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; margin-block: 1.25rem; }
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+    .metric-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-value { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; margin-block: 0.25rem 0.15rem; }
+    .metric-note { font-size: 0.84rem; color: var(--muted); }
+    .advice-banner {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.95rem 1.15rem;
+      margin-block-end: 1.25rem;
+      font-size: 0.93rem;
+      color: var(--text);
+    }
+    .compose-wrap { position: relative; }
+    .compose-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-block-end: 0.65rem;
+    }
+    .compose-head h2 { margin: 0; font-size: 1.1rem; }
+    .copy-wrap { position: relative; display: inline-flex; align-items: center; }
+    .copy-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-button:hover { border-color: var(--accent); }
+    .tip {
+      position: absolute;
+      inset-block-end: calc(100% + 6px);
+      inset-inline-end: 0;
+      padding: 0.25rem 0.55rem;
+      border-radius: 6px;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 0.78rem;
+      font-weight: 600;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms ease;
+    }
+    .tip.is-visible { opacity: 1; }
+    .code-box pre { margin: 0; white-space: pre; }
+    @media (prefers-reduced-motion: reduce) {
+      .tip, .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav-bar">
+    <div class="nav-inner">
+      <a class="brand" href="./">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <circle cx="12" cy="11" r="3"/>
+        </svg>
+        <span>WhoIsCam</span>
+      </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="./#features">Features</a>
+        <a href="./#pricing">Pricing</a>
+        <a href="./calculator.html" aria-current="page">Calculator</a>
+        <a href="./livingplan/">LivingPlan 3D</a>
+        <a href="https://github.com/gunerii55-ui/whoiscam" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container calc-shell">
+    <section class="calc-header">
+      <span class="pill">Pi 5 Verified • Zero Cloud Fees • No Coral TPU</span>
+      <h1>Hardware Sizing &amp; Docker Compose Generator</h1>
+      <p>Check CPU, RAM, and SD wear for your board before deploying WhoIsCam, then copy a matched <code>docker-compose.yml</code>.</p>
+    </section>
+
+    <section class="card" aria-label="Deployment inputs">
+      <div class="calc-grid">
+        <div class="control-group">
+          <label for="board-select">Host Hardware</label>
+          <select id="board-select">
+            <option value="pi5" selected>Raspberry Pi 5 (4 GB / 8 GB)</option>
+            <option value="pi4">Raspberry Pi 4 (4 GB+)</option>
+            <option value="n100">Intel N100 Mini PC</option>
+            <option value="x86">x86_64 Homelab / NAS</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label id="cam-label">Active RTSP Cameras</label>
+          <div class="segmented" role="group" aria-labelledby="cam-label">
+            <button type="button" class="cam-btn" data-cams="1" aria-pressed="true">1</button>
+            <button type="button" class="cam-btn" data-cams="2" aria-pressed="false">2</button>
+            <button type="button" class="cam-btn" data-cams="3" aria-pressed="false">3</button>
+            <button type="button" class="cam-btn" data-cams="4" aria-pressed="false">4</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <label for="stream-select">RTSP Input Stream</label>
+          <select id="stream-select">
+            <option value="sub" selected>Substream (360p–480p, recommended)</option>
+            <option value="hd">Main Stream (720p–1080p)</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="tz-input">Container Timezone</label>
+          <select id="tz-input">
+            <option value="UTC" selected>UTC</option>
+            <option value="Europe/Istanbul">Europe/Istanbul</option>
+            <option value="Europe/London">Europe/London</option>
+            <option value="America/New_York">America/New_York</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <label class="check-label">
+          <input type="checkbox" id="reid-toggle" checked>
+          <span>16h Back-View Outfit ReID &amp; Two-Way Voice Concierge</span>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" id="shm-toggle" checked>
+          <span>In-memory <code>/dev/shm</code> frame buffer (zero SD wear)</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="metrics-grid" aria-live="polite" aria-label="Estimated resource usage">
+      <div class="metric-card">
+        <div class="metric-label">Estimated Avg CPU</div>
+        <div class="metric-value" id="out-cpu">~28%</div>
+        <div class="metric-note" id="out-cpu-note">Pi 5 4-core sustained burst headroom</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">RAM Footprint</div>
+        <div class="metric-value" id="out-ram">~680 MB</div>
+        <div class="metric-note" id="out-ram-note">Includes go2rtc WebRTC + ONNX models</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">SD / Disk Writes</div>
+        <div class="metric-value" id="out-disk">Minimal</div>
+        <div class="metric-note" id="out-disk-note">/dev/shm tmpfs shields flash storage</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Recommended Edition</div>
+        <div class="metric-value" id="out-tier">Core (Free)</div>
+        <div class="metric-note" id="out-tier-note">1 camera free forever on HA / Docker</div>
+      </div>
+    </section>
+
+    <div class="advice-banner" id="out-advice">
+      <strong>Tuning Note:</strong> Point WhoIsCam at your camera substream (<code>360p/480p</code>) to keep Pi 5 detection latency low without extra hardware.
+    </div>
+
+    <section class="card compose-wrap" aria-label="Generated docker-compose configuration">
+      <div class="compose-head">
+        <h2>Generated <code>docker-compose.yml</code></h2>
+        <div class="copy-wrap">
+          <button type="button" class="copy-button" command="--copy" commandfor="compose-out" aria-label="Copy docker-compose.yml">
+            <span aria-hidden="true">Copy</span>
+          </button>
+          <span class="tip" role="status"></span>
+        </div>
+      </div>
+      <div class="code-box">
+        <pre><code id="compose-out"></code></pre>
+      </div>
+    </section>
+
+    <div class="cta-row" style="margin-block-start: 1.5rem;">
+      <a class="btn btn-primary" href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fgunerii55-ui%2Fwhoiscam" target="_blank" rel="noopener noreferrer">1-Click Add to Home Assistant</a>
+      <a class="btn btn-ghost" href="./livingplan/spot-picker.html">Open LivingPlan Spot Picker v2</a>
+      <a class="btn btn-ghost" href="./#pricing">Compare Core vs Pro</a>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>WhoIsCam by LocalHome Studio</div>
+      <div class="footer-links">
+        <a href="./">Home</a>
+        <a href="./livingplan/">LivingPlan 3D</a>
+        <a href="./privacy.html">Privacy</a>
+        <a href="./terms.html">Terms</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const PROFILES = {
+        pi5:  { label: 'Raspberry Pi 5', arch: 'aarch64', baseCpu: 14, perCamCpu: 13, baseRam: 420, perCamRam: 155, cores: 4 },
+        pi4:  { label: 'Raspberry Pi 4', arch: 'aarch64', baseCpu: 22, perCamCpu: 22, baseRam: 420, perCamRam: 160, cores: 4 },
+        n100: { label: 'Intel N100',     arch: 'amd64',   baseCpu: 9,  perCamCpu: 9,  baseRam: 440, perCamRam: 155, cores: 4 },
+        x86:  { label: 'x86_64 NAS',     arch: 'amd64',   baseCpu: 6,  perCamCpu: 7,  baseRam: 460, perCamRam: 165, cores: 8 }
+      };
+
+      const boardEl = document.getElementById('board-select');
+      const streamEl = document.getElementById('stream-select');
+      const tzEl = document.getElementById('tz-input');
+      const reidEl = document.getElementById('reid-toggle');
+      const shmEl = document.getElementById('shm-toggle');
+      const camBtns = Array.from(document.querySelectorAll('.cam-btn'));
+
+      const outCpu = document.getElementById('out-cpu');
+      const outCpuNote = document.getElementById('out-cpu-note');
+      const outRam = document.getElementById('out-ram');
+      const outRamNote = document.getElementById('out-ram-note');
+      const outDisk = document.getElementById('out-disk');
+      const outDiskNote = document.getElementById('out-disk-note');
+      const outTier = document.getElementById('out-tier');
+      const outTierNote = document.getElementById('out-tier-note');
+      const outAdvice = document.getElementById('out-advice');
+      const composeOut = document.getElementById('compose-out');
+
+      let cams = 1;
+
+      function update() {
+        const key = boardEl.value;
+        const p = PROFILES[key];
+        const hdFactor = streamEl.value === 'hd' ? 1.45 : 1.0;
+        const reidExtraCpu = reidEl.checked ? 5 * cams : 0;
+        const reidExtraRam = reidEl.checked ? 95 : 0;
+
+        const estCpu = Math.min(98, Math.round((p.baseCpu + p.perCamCpu * cams * hdFactor) + reidExtraCpu));
+        const estRam = Math.round(p.baseRam + p.perCamRam * cams * (streamEl.value === 'hd' ? 1.18 : 1.0) + reidExtraRam);
+        const shmSize = (cams >= 3 || streamEl.value === 'hd') ? '512m' : '256m';
+
+        outCpu.textContent = '~' + estCpu + '%';
+        outCpuNote.textContent = estCpu > 80
+          ? 'High load on ' + p.label + ' — switch to 360p/480p substream'
+          : 'Comfortable headroom on ' + p.label;
+
+        outRam.textContent = '~' + estRam + ' MB';
+        outRamNote.textContent = 'Includes embedded go2rtc + ONNX inference';
+
+        if (shmEl.checked) {
+          outDisk.textContent = 'Minimal';
+          outDiskNote.textContent = '/dev/shm (' + shmSize + ') keeps frames off SD card';
+        } else {
+          outDisk.textContent = 'Moderate';
+          outDiskNote.textContent = 'Enable /dev/shm buffer to avoid flash wear';
+        }
+
+        if (cams === 1) {
+          outTier.textContent = 'Core (Free)';
+          outTierNote.textContent = '1 camera & local concierge free forever';
+        } else {
+          outTier.textContent = 'Pro (Multi-Cam)';
+          outTierNote.textContent = cams + ' synchronized cameras with cross-room ReID';
+        }
+
+        if (key === 'pi4' && cams >= 3) {
+          outAdvice.innerHTML = '<strong>Hardware Warning:</strong> ' + cams + ' concurrent streams exceed typical Raspberry Pi 4 thermal headroom. Use Raspberry Pi 5 or Intel N100, or run 2 substreams.';
+        } else if (streamEl.value === 'hd') {
+          outAdvice.innerHTML = '<strong>Tuning Note:</strong> High-res main streams increase decode CPU without helping ReID range. Keep recording on 1080p in your NVR and feed WhoIsCam the <code>480p</code> substream.';
+        } else {
+          outAdvice.innerHTML = '<strong>Ready for ' + p.label + ':</strong> Uses prebuilt <code>ghcr.io/gunerii55-ui/whoiscam-' + p.arch + ':latest</code> — no Coral TPU required.';
+        }
+
+        const shmBlock = shmEl.checked ? '    shm_size: "' + shmSize + '"\n' : '';
+        composeOut.textContent =
+`services:
+  whoiscam:
+    image: ghcr.io/gunerii55-ui/whoiscam-${p.arch}:latest
+    container_name: whoiscam
+    restart: unless-stopped
+${shmBlock}    ports:
+      - "8099:8099"   # WhoIsCam Web UI & REST API
+      - "1984:1984"   # Embedded go2rtc API
+      - "8555:8555/tcp"
+      - "8555:8555/udp"
+    volumes:
+      - ./data:/data
+    environment:
+      - TZ=${tzEl.value}
+      - WHOISCAM_DATA_DIR=/data
+      - WHOISCAM_PORT=8099
+      # Optional Home Assistant connection (auto-configured when installed as HA Add-on)
+      # - HA_BASE_URL=http://192.168.1.10:8123
+      # - HA_TOKEN=your_long_lived_token`;
+      }
+
+      camBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          cams = Number(btn.dataset.cams);
+          camBtns.forEach(function (b) {
+            b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+          });
+          update();
+        });
+      });
+
+      [boardEl, streamEl, tzEl, reidEl, shmEl].forEach(function (el) {
+        el.addEventListener('change', update);
+      });
+
+      function legacyCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function showTip(tip, msg) {
+        tip.textContent = tip.textContent === msg ? msg + '\u00A0' : msg;
+        tip.classList.add('is-visible');
+        clearTimeout(tip._t);
+        tip._t = setTimeout(function () {
+          tip.classList.remove('is-visible');
+          tip.textContent = '';
+        }, 1600);
+      }
+
+      async function handleCopyCommand(btn) {
+        const target = document.getElementById(btn.getAttribute('commandfor'));
+        const tip = btn.parentElement.querySelector('.tip');
+        if (!target || !tip) return;
+        const text = target.textContent || '';
+        let ok = false;
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          } catch (e) {
+            ok = legacyCopy(text);
+          }
+        } else {
+          ok = legacyCopy(text);
+        }
+        showTip(tip, ok ? 'Copied!' : 'Copy failed');
+      }
+
+      document.addEventListener('command', function (e) {
+        if (e.command === '--copy') handleCopyCommand(e.source);
+      });
+
+      if (!('CommandEvent' in window)) {
+        document.addEventListener('click', function (e) {
+          const btn = e.target.closest('button[command="--copy"]');
+          if (btn) handleCopyCommand(btn);
+        });
+      }
+
+      update();
+    })();
+  </script>
+</body>
+</html>
